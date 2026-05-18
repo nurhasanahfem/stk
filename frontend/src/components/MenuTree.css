@@ -1,0 +1,282 @@
+/* ─── Layout ─────────────────────────────────────── */
+.menu-tree-app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+}
+
+.menu-tree-app h1 {
+  font-size: 24px;
+  margin-bottom: 24px;
+  color: #1a1a2e;
+}
+
+/* ─── Tree ───────────────────────────────────────── */
+.menu-tree {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.menu-tree ul {
+  list-style: none;
+  padding-left: 28px;
+  margin: 0;
+}
+
+/* ─── Node ───────────────────────────────────────── */
+.menu-tree-node {
+  position: relative;
+}
+
+.menu-tree-node-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  transition: background 0.15s;
+  cursor: default;
+}
+
+.menu-tree-node-row:hover {
+  background: #f4f4f9;
+}
+
+.menu-tree-node-row.selected {
+  background: #e8eaff;
+  border: 1px solid #c3c7ff;
+}
+
+/* Expand Button */
+.expand-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #555;
+  border-radius: 4px;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.expand-btn:hover {
+  background: #e0e0e8;
+}
+
+.expand-btn.placeholder {
+  visibility: hidden;
+}
+
+/* Name */
+.node-name {
+  flex: 1;
+  font-size: 15px;
+  color: #222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.node-name.inactive {
+  color: #999;
+  text-decoration: line-through;
+}
+
+/* Actions */
+.node-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.menu-tree-node-row:hover .node-actions {
+  opacity: 1;
+}
+
+.node-actions button {
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  color: #444;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.node-actions button:hover {
+  background: #eee;
+  border-color: #bbb;
+}
+
+.node-actions button.delete-btn {
+  color: #d32f2f;
+  border-color: #ffcdd2;
+}
+
+.node-actions button.delete-btn:hover {
+  background: #ffebee;
+}
+
+/* ─── Toolbar ────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar button {
+  padding: 8px 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.toolbar button:hover {
+  background: #f4f4f9;
+  border-color: #888;
+}
+
+.toolbar button.primary {
+  background: #1a1a2e;
+  color: #fff;
+  border-color: #1a1a2e;
+}
+
+.toolbar button.primary:hover {
+  background: #2e2e5a;
+}
+
+/* ─── Dialog Overlay ─────────────────────────────── */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.dialog {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  width: 420px;
+  max-width: 90vw;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+}
+
+.dialog h2 {
+  margin: 0 0 20px 0;
+  font-size: 18px;
+  color: #1a1a2e;
+}
+
+.dialog .form-group {
+  margin-bottom: 16px;
+}
+
+.dialog label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #555;
+  margin-bottom: 6px;
+}
+
+.dialog input[type='text'],
+.dialog input[type='number'] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.dialog input:focus {
+  outline: none;
+  border-color: #6c63ff;
+  box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.12);
+}
+
+.dialog .checkbox-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dialog .checkbox-group input {
+  width: auto;
+}
+
+.dialog .form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.dialog .form-actions button {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 14px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.dialog .form-actions button.primary {
+  background: #1a1a2e;
+  color: #fff;
+  border-color: #1a1a2e;
+}
+
+.dialog .form-actions button.primary:hover {
+  background: #2e2e5a;
+}
+
+.error-text {
+  color: #d32f2f;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* ─── Loading / Empty ────────────────────────────── */
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: #888;
+  font-size: 16px;
+}
+
+.empty {
+  text-align: center;
+  padding: 40px;
+  color: #aaa;
+  font-size: 14px;
+}
+
+/* ─── Drag hint ──────────────────────────────────── */
+.drag-hint {
+  font-size: 12px;
+  color: #999;
+  margin-top: 4px;
+  margin-left: 32px;
+}
