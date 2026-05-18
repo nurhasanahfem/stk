@@ -15,7 +15,7 @@ import { MenuModule } from './menu/menu.module';
       username: process.env.DB_USERNAME || 'root',
       password: process.env.DB_PASSWORD || '',
       database: process.env.DB_DATABASE || 'stk_menu_tree',
-      entities: [__dirname + '/**/*.entity{.ts,.js}'],
+      entities: [__dirname.replace(/\\/g, '/') + '/**/*.entity{.ts,.js}'],
       synchronize: true, // Auto-create schema (disable in production)
       logging: process.env.NODE_ENV !== 'production',
     }),
