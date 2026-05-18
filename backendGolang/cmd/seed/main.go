@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log"
 	"time"
+
+	_ "github.com/go-sql-driver/mysql"
 
 	"backendGolang/internal/config"
 	"backendGolang/internal/database"
@@ -12,8 +15,35 @@ import (
 	"backendGolang/internal/repository"
 )
 
+func ensureDatabase(cfg *config.Config) {
+	dsn := fmt.Sprintf(
+		"%s:%s@tcp(%s:%s)/?parseTime=true&charset=utf8mb4",
+		cfg.DBUser, cfg.DBPassword, cfg.DBHost, cfg.DBPort,
+	)
+
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		log.Fatalf("❌ Cannot connect to MySQL: %v", err)
+	}
+	defer db.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err = db.ExecContext(ctx,
+		fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", cfg.DBName),
+	)
+	if err != nil {
+		log.Fatalf("❌ Cannot create database: %v", err)
+	}
+	log.Printf("✅ Database \"%s\" ensured", cfg.DBName)
+}
+
 func main() {
 	cfg := config.Load()
+
+	// Create database if it doesn't exist
+	ensureDatabase(cfg)
 
 	dsn := fmt.Sprintf(
 		"%s:%s@tcp(%s:%s)/%s?parseTime=true&charset=utf8mb4",

@@ -1,8 +1,28 @@
 import { NestFactory } from '@nestjs/core';
+import * as mysql from 'mysql2/promise';
 import { AppModule } from './app.module';
 import { MenuService } from './menu/menu.service';
 
+async function ensureDatabase() {
+  const host = process.env.DB_HOST || 'localhost';
+  const port = parseInt(process.env.DB_PORT || '3306', 10);
+  const user = process.env.DB_USERNAME || 'root';
+  const password = process.env.DB_PASSWORD || '';
+  const database = process.env.DB_DATABASE || 'stk_menu_tree';
+
+  // Connect without specifying a database to create it if needed
+  const conn = await mysql.createConnection({ host, port, user, password });
+  await conn.execute(
+    `CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+  );
+  console.log(`✅ Database "${database}" ensured`);
+  await conn.end();
+}
+
 async function bootstrap() {
+  // Create database before NestJS tries to connect
+  await ensureDatabase();
+
   const app = await NestFactory.createApplicationContext(AppModule);
   const menuService = app.get(MenuService);
 
