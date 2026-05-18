@@ -3,6 +3,8 @@ import * as mysql from 'mysql2/promise';
 import { AppModule } from './app.module';
 import { MenuService } from './menu/menu.service';
 
+const createDb = process.argv.includes('--create-db');
+
 async function ensureDatabase() {
   const host = process.env.DB_HOST || 'localhost';
   const port = parseInt(process.env.DB_PORT || '3306', 10);
@@ -20,8 +22,10 @@ async function ensureDatabase() {
 }
 
 async function bootstrap() {
-  // Create database before NestJS tries to connect
-  await ensureDatabase();
+  // Only create database when --create-db flag is passed
+  if (createDb) {
+    await ensureDatabase();
+  }
 
   const app = await NestFactory.createApplicationContext(AppModule);
   const menuService = app.get(MenuService);

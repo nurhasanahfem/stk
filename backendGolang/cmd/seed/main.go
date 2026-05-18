@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"flag"
 	"fmt"
 	"log"
 	"time"
@@ -40,10 +41,15 @@ func ensureDatabase(cfg *config.Config) {
 }
 
 func main() {
+	createDb := flag.Bool("create-db", false, "Create database before seeding")
+	flag.Parse()
+
 	cfg := config.Load()
 
-	// Create database if it doesn't exist
-	ensureDatabase(cfg)
+	// Only create database when -create-db flag is passed
+	if *createDb {
+		ensureDatabase(cfg)
+	}
 
 	dsn := fmt.Sprintf(
 		"%s:%s@tcp(%s:%s)/%s?parseTime=true&charset=utf8mb4",

@@ -52,6 +52,8 @@ stk/
 CREATE DATABASE stk_menu_tree CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+Or let the seed script create it for you (see step 2).
+
 ### 2. Backend (pick one)
 
 #### Option A: NestJS (`:3000`)
@@ -60,7 +62,12 @@ CREATE DATABASE stk_menu_tree CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 cd backendNest
 npm install
 npm run start:dev       # → http://localhost:3000
-npm run seed            # populate demo data
+
+# Seed tables & data only (database must already exist)
+npm run seed
+
+# Or: create database + seed tables & data
+npm run seedWithDB
 ```
 
 Swagger docs at **http://localhost:3000/api/docs**
@@ -70,7 +77,12 @@ Swagger docs at **http://localhost:3000/api/docs**
 ```bash
 cd backendGolang
 go run main.go          # → http://localhost:3001
-go run cmd/seed/main.go # populate demo data
+
+# Seed tables & data only (database must already exist)
+go run cmd/seed/main.go
+
+# Or: create database + seed tables & data
+go run cmd/seed/main.go -create-db
 ```
 
 ### 3. Frontend
