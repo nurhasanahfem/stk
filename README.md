@@ -6,8 +6,8 @@ A fullstack application implementing a hierarchical menu tree system with CRUD o
 
 | Layer          | Technology                                                 |
 | -------------- | ---------------------------------------------------------- |
-| Backend A      | NestJS + TypeORM + PostgreSQL (Swagger docs)               |
-| Backend B      | Go + chi + pgx + PostgreSQL (no external docs UI)         |
+| Backend A      | NestJS + TypeORM + MySQL (Swagger docs)                    |
+| Backend B      | Go + chi + database/sql + MySQL                           |
 | Frontend       | React + TypeScript + Vite                                  |
 
 ## Project Structure
@@ -25,7 +25,7 @@ stk/
 │   │   ├── handler/  # HTTP handlers (chi)
 │   │   ├── router/   # chi router + middleware
 │   │   ├── config/   # Env config
-│   │   └── database/ # pgx pool + migrations
+│   │   └── database/ # MySQL connection + migrations
 │   ├── cmd/seed/     # Seed script
 │   ├── main.go
 │   └── .env
@@ -44,12 +44,12 @@ stk/
 
 - Node.js ≥ 20
 - Go ≥ 1.22 (for backendGolang)
-- PostgreSQL (default: `localhost:5432`)
+- MySQL 8+ (default: `localhost:3306`)
 
 ### 1. Database Setup
 
 ```sql
-CREATE DATABASE stk_menu_tree;
+CREATE DATABASE stk_menu_tree CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 ### 2. Backend (pick one)
@@ -105,7 +105,7 @@ By default the frontend points to the NestJS backend (`:3000`). To switch to Go,
 - ✅ Input validation
 - ✅ Error handling with proper HTTP status codes
 - ✅ Swagger/OpenAPI docs (NestJS only)
-- ✅ PostgreSQL with auto-migrations
+- ✅ MySQL with auto-migrations
 
 ### Bonus
 - ✅ Reorder within same level

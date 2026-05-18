@@ -2,47 +2,47 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
 	"backendGolang/internal/model"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var ErrNotFound = errors.New("menu not found")
 var ErrCircular = errors.New("circular reference: cannot set descendant as parent")
 
 type MenuRepo struct {
-	pool *pgxpool.Pool
+	db *sql.DB
 }
 
-func NewMenuRepo(pool *pgxpool.Pool) *MenuRepo {
-	return &MenuRepo{pool: pool}
+func NewMenuRepo(db *sql.DB) *MenuRepo {
+	return &MenuRepo{db: db}
 }
 
 // FindAll returns the full menu tree using a recursive CTE.
 func (r *MenuRepo) FindAll(ctx context.Context) ([]model.Menu, error) {
-	rows, err := r.pool.Query(ctx, `
+	rows, err := r.db.QueryContext(ctx, `
 		WITH RECURSIVE tree AS (
-			SELECT id, name, slug, "order", depth, is_active, parent_id,
-				created_at, updated_at, ARRAY["order"] AS path
+			SELECT id, name, slug, `+"`order`"+`, depth, is_active, parent_id,
+				created_at, updated_at,
+				CAST(LPAD(`+"`order`"+`, 10, '0') AS CHAR(500)) AS path
 			FROM menus WHERE parent_id IS NULL
 			UNION ALL
-			SELECT m.id, m.name, m.slug, m."order", m.depth, m.is_active, m.parent_id,
-				m.created_at, m.updated_at, t.path || m."order"
+			SELECT m.id, m.name, m.slug, m.`+"`order`"+`, m.depth, m.is_active, m.parent_id,
+				m.created_at, m.updated_at,
+				CONCAT(t.path, '-', LPAD(m.`+"`order`"+`, 10, '0'))
 			FROM menus m INNER JOIN tree t ON m.parent_id = t.id
 		)
-		SELECT id, name, slug, "order", depth, is_active, parent_id, created_at, updated_at
+		SELECT id, name, slug, `+"`order`"+`, depth, is_active, parent_id, created_at, updated_at
 		FROM tree ORDER BY path
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("find all: %w", err)
 	}
 	defer rows.Close()
-
 	flat, err := scanRows(rows)
 	if err != nil {
 		return nil, err
@@ -66,24 +66,25 @@ func (r *MenuRepo) FindOne(ctx context.Context, id uuid.UUID) (*model.Menu, erro
 
 // FindSubtree returns the tree rooted at a given menu item.
 func (r *MenuRepo) FindSubtree(ctx context.Context, rootID uuid.UUID) (*model.Menu, error) {
-	rows, err := r.pool.Query(ctx, `
+	rows, err := r.db.QueryContext(ctx, `
 		WITH RECURSIVE tree AS (
-			SELECT id, name, slug, "order", depth, is_active, parent_id,
-				created_at, updated_at, ARRAY["order"] AS path
-			FROM menus WHERE id = $1
+			SELECT id, name, slug, `+"`order`"+`, depth, is_active, parent_id,
+				created_at, updated_at,
+				CAST(LPAD(`+"`order`"+`, 10, '0') AS CHAR(500)) AS path
+			FROM menus WHERE id = ?
 			UNION ALL
-			SELECT m.id, m.name, m.slug, m."order", m.depth, m.is_active, m.parent_id,
-				m.created_at, m.updated_at, t.path || m."order"
+			SELECT m.id, m.name, m.slug, m.`+"`order`"+`, m.depth, m.is_active, m.parent_id,
+				m.created_at, m.updated_at,
+				CONCAT(t.path, '-', LPAD(m.`+"`order`"+`, 10, '0'))
 			FROM menus m INNER JOIN tree t ON m.parent_id = t.id
 		)
-		SELECT id, name, slug, "order", depth, is_active, parent_id, created_at, updated_at
+		SELECT id, name, slug, `+"`order`"+`, depth, is_active, parent_id, created_at, updated_at
 		FROM tree ORDER BY path
-	`, rootID)
+	`, rootID.String())
 	if err != nil {
 		return nil, fmt.Errorf("find subtree: %w", err)
 	}
 	defer rows.Close()
-
 	flat, err := scanRows(rows)
 	if err != nil {
 		return nil, err
@@ -121,11 +122,16 @@ func (r *MenuRepo) Create(ctx context.Context, dto model.CreateMenuDTO) (*model.
 		isActive = *dto.IsActive
 	}
 
-	var id uuid.UUID
-	err := r.pool.QueryRow(ctx, `
-		INSERT INTO menus (name, slug, "order", depth, is_active, parent_id)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
-	`, dto.Name, dto.Slug, order, depth, isActive, parentID).Scan(&id)
+	id := uuid.New()
+	var parentIDStr interface{}
+	if parentID != nil {
+		parentIDStr = parentID.String()
+	}
+
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO menus (id, name, slug, `+"`order`"+`, depth, is_active, parent_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, id.String(), dto.Name, dto.Slug, order, depth, isActive, parentIDStr)
 	if err != nil {
 		return nil, fmt.Errorf("create: %w", err)
 	}
@@ -177,11 +183,16 @@ func (r *MenuRepo) Update(ctx context.Context, id uuid.UUID, dto model.UpdateMen
 		parentChanged = true
 	}
 
-	_, err = r.pool.Exec(ctx, `
-		UPDATE menus SET name=$2, slug=$3, "order"=$4, depth=$5, is_active=$6,
-			parent_id=$7, updated_at=now() WHERE id=$1
-	`, id, current.Name, current.Slug, current.Order, current.Depth,
-		current.IsActive, current.ParentID)
+	var parentIDStr interface{}
+	if current.ParentID != nil {
+		parentIDStr = current.ParentID.String()
+	}
+	_, err = r.db.ExecContext(ctx, `
+		UPDATE menus SET name=?, slug=?, `+"`order`"+`=?, depth=?, is_active=?,
+			parent_id=?
+		WHERE id=?
+	`, current.Name, current.Slug, current.Order, current.Depth,
+		current.IsActive, parentIDStr, id.String())
 	if err != nil {
 		return nil, fmt.Errorf("update: %w", err)
 	}
@@ -194,11 +205,12 @@ func (r *MenuRepo) Update(ctx context.Context, id uuid.UUID, dto model.UpdateMen
 
 // Delete removes a menu item and all descendants (FK cascade).
 func (r *MenuRepo) Delete(ctx context.Context, id uuid.UUID) error {
-	ct, err := r.pool.Exec(ctx, `DELETE FROM menus WHERE id = $1`, id)
+	result, err := r.db.ExecContext(ctx, `DELETE FROM menus WHERE id = ?`, id.String())
 	if err != nil {
 		return fmt.Errorf("delete: %w", err)
 	}
-	if ct.RowsAffected() == 0 {
+	n, _ := result.RowsAffected()
+	if n == 0 {
 		return ErrNotFound
 	}
 	return nil
@@ -222,9 +234,9 @@ func (r *MenuRepo) Move(ctx context.Context, id uuid.UUID, dto model.MoveMenuDTO
 	var newDepth int
 	if dto.NewParentID == nil || *dto.NewParentID == uuid.Nil {
 		newDepth = 0
-		_, err := r.pool.Exec(ctx, `
-			UPDATE menus SET parent_id=NULL, depth=0, "order"=$2, updated_at=now()
-			WHERE id=$1`, id, dto.NewOrder)
+		_, err := r.db.ExecContext(ctx, `
+			UPDATE menus SET parent_id=NULL, depth=0, `+"`order`"+`=?
+			WHERE id=?`, dto.NewOrder, id.String())
 		if err != nil {
 			return nil, fmt.Errorf("move to root: %w", err)
 		}
@@ -234,9 +246,9 @@ func (r *MenuRepo) Move(ctx context.Context, id uuid.UUID, dto model.MoveMenuDTO
 			return nil, fmt.Errorf("parent: %w", err)
 		}
 		newDepth = parent.Depth + 1
-		_, err = r.pool.Exec(ctx, `
-			UPDATE menus SET parent_id=$2, depth=$3, "order"=$4, updated_at=now()
-			WHERE id=$1`, id, *dto.NewParentID, newDepth, dto.NewOrder)
+		_, err = r.db.ExecContext(ctx, `
+			UPDATE menus SET parent_id=?, depth=?, `+"`order`"+`=?
+			WHERE id=?`, dto.NewParentID.String(), newDepth, dto.NewOrder, id.String())
 		if err != nil {
 			return nil, fmt.Errorf("move: %w", err)
 		}
@@ -248,8 +260,8 @@ func (r *MenuRepo) Move(ctx context.Context, id uuid.UUID, dto model.MoveMenuDTO
 
 // Reorder changes the order within the current level (bonus).
 func (r *MenuRepo) Reorder(ctx context.Context, id uuid.UUID, newOrder int) (*model.Menu, error) {
-	_, err := r.pool.Exec(ctx, `
-		UPDATE menus SET "order"=$2, updated_at=now() WHERE id=$1`, id, newOrder)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE menus SET `+"`order`"+`=? WHERE id=?`, newOrder, id.String())
 	if err != nil {
 		return nil, fmt.Errorf("reorder: %w", err)
 	}
@@ -259,13 +271,13 @@ func (r *MenuRepo) Reorder(ctx context.Context, id uuid.UUID, newOrder int) (*mo
 // ─── Private Helpers ──────────────────────────────
 
 func (r *MenuRepo) findByID(ctx context.Context, id uuid.UUID) (*model.Menu, error) {
-	row := r.pool.QueryRow(ctx, `
-		SELECT id, name, slug, "order", depth, is_active, parent_id, created_at, updated_at
-		FROM menus WHERE id = $1`, id)
+	row := r.db.QueryRowContext(ctx, `
+		SELECT id, name, slug, `+"`order`"+`, depth, is_active, parent_id, created_at, updated_at
+		FROM menus WHERE id = ?`, id.String())
 	m := &model.Menu{}
 	err := row.Scan(&m.ID, &m.Name, &m.Slug, &m.Order, &m.Depth,
 		&m.IsActive, &m.ParentID, &m.CreatedAt, &m.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
@@ -275,9 +287,9 @@ func (r *MenuRepo) findByID(ctx context.Context, id uuid.UUID) (*model.Menu, err
 }
 
 func (r *MenuRepo) findDirectChildren(ctx context.Context, parentID uuid.UUID) ([]model.Menu, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, slug, "order", depth, is_active, parent_id, created_at, updated_at
-		FROM menus WHERE parent_id = $1 ORDER BY "order"`, parentID)
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, name, slug, `+"`order`"+`, depth, is_active, parent_id, created_at, updated_at
+		FROM menus WHERE parent_id = ? ORDER BY `+"`order`", parentID.String())
 	if err != nil {
 		return nil, fmt.Errorf("find children: %w", err)
 	}
@@ -286,13 +298,13 @@ func (r *MenuRepo) findDirectChildren(ctx context.Context, parentID uuid.UUID) (
 }
 
 func (r *MenuRepo) isDescendantOf(ctx context.Context, descendantID, ancestorID uuid.UUID) (bool, error) {
-	rows, err := r.pool.Query(ctx, `
+	rows, err := r.db.QueryContext(ctx, `
 		WITH RECURSIVE descendants AS (
-			SELECT id FROM menus WHERE id = $1
+			SELECT id FROM menus WHERE id = ?
 			UNION ALL
 			SELECT m.id FROM menus m INNER JOIN descendants d ON m.parent_id = d.id
 		)
-		SELECT EXISTS(SELECT 1 FROM descendants WHERE id = $2)`, ancestorID, descendantID)
+		SELECT EXISTS(SELECT 1 FROM descendants WHERE id = ?)`, ancestorID.String(), descendantID.String())
 	if err != nil {
 		return false, fmt.Errorf("is descendant: %w", err)
 	}
@@ -305,15 +317,18 @@ func (r *MenuRepo) isDescendantOf(ctx context.Context, descendantID, ancestorID 
 }
 
 func (r *MenuRepo) updateDescendantDepths(ctx context.Context, rootID uuid.UUID, rootDepth int) error {
-	_, err := r.pool.Exec(ctx, `
-		WITH RECURSIVE descendants AS (
-			SELECT id, $2 AS new_depth FROM menus WHERE parent_id = $1
-			UNION ALL
-			SELECT m.id, d.new_depth + 1 FROM menus m
-			INNER JOIN descendants d ON m.parent_id = d.id
-		)
-		UPDATE menus SET depth = descendants.new_depth, updated_at = now()
-		FROM descendants WHERE menus.id = descendants.id`, rootID, rootDepth)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE menus
+		JOIN (
+			WITH RECURSIVE descendants AS (
+				SELECT id, ? AS new_depth FROM menus WHERE parent_id = ?
+				UNION ALL
+				SELECT m.id, d.new_depth + 1 FROM menus m
+				INNER JOIN descendants d ON m.parent_id = d.id
+			)
+			SELECT id, new_depth FROM descendants
+		) d ON menus.id = d.id
+		SET menus.depth = d.new_depth`, rootDepth, rootID.String())
 	if err != nil {
 		return fmt.Errorf("update depths: %w", err)
 	}
@@ -322,7 +337,7 @@ func (r *MenuRepo) updateDescendantDepths(ctx context.Context, rootID uuid.UUID,
 
 // ─── Row Scanning & Tree Building ─────────────────
 
-func scanRows(rows pgx.Rows) ([]model.Menu, error) {
+func scanRows(rows *sql.Rows) ([]model.Menu, error) {
 	var menus []model.Menu
 	for rows.Next() {
 		var m model.Menu

@@ -16,24 +16,24 @@ func main() {
 	cfg := config.Load()
 
 	dsn := fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
+		"%s:%s@tcp(%s:%s)/%s?parseTime=true&charset=utf8mb4",
 		cfg.DBUser, cfg.DBPassword, cfg.DBHost, cfg.DBPort, cfg.DBName,
 	)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	pool, err := database.Connect(ctx, dsn)
+	db, err := database.Connect(ctx, dsn)
 	if err != nil {
 		log.Fatalf("❌ DB: %v", err)
 	}
-	defer pool.Close()
+	defer db.Close()
 
-	if err := database.RunMigrations(ctx, pool); err != nil {
+	if err := database.RunMigrations(ctx, db); err != nil {
 		log.Fatalf("❌ Migration: %v", err)
 	}
 
-	repo := repository.NewMenuRepo(pool)
+	repo := repository.NewMenuRepo(db)
 
 	log.Println("🌱 Seeding database...")
 

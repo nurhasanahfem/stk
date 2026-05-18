@@ -20,9 +20,9 @@ func Load() *Config {
 
 	return &Config{
 		DBHost:     getEnv("DB_HOST", "localhost"),
-		DBPort:     getEnv("DB_PORT", "5432"),
-		DBUser:     getEnv("DB_USERNAME", "postgres"),
-		DBPassword: getEnv("DB_PASSWORD", "postgres"),
+		DBPort:     getEnv("DB_PORT", "3306"),
+		DBUser:     getEnv("DB_USERNAME", "root"),
+		DBPassword: getEnv("DB_PASSWORD", ""),
 		DBName:     getEnv("DB_DATABASE", "stk_menu_tree"),
 		ServerPort: getEnv("PORT", "3001"),
 	}
