@@ -24,7 +24,7 @@ export class Menu {
   name: string;
 
   @ApiPropertyOptional({ example: 'home', description: 'Optional slug/identifier' })
-  @Column({ length: 255, nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true })
   slug: string | null;
 
   @ApiPropertyOptional({ example: 0, description: 'Sort order within the same level' })
@@ -52,7 +52,7 @@ export class Menu {
   children: Menu[];
 
   @ApiPropertyOptional({ description: 'Parent menu item ID' })
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   parentId: string | null;
 
   @CreateDateColumn()
