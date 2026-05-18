@@ -1,32 +1,39 @@
 # STK Fullstack Menu Tree System
 
-A fullstack application implementing a hierarchical menu tree system with CRUD operations, unlimited nesting depth, drag-and-drop reordering, and API documentation.
+A fullstack application implementing a hierarchical menu tree system with CRUD operations, unlimited nesting depth, drag-and-drop reordering, and API documentation. **Two backend implementations** are provided — pick either one.
 
 ## Tech Stack
 
-| Layer    | Technology                       |
-| -------- | -------------------------------- |
-| Backend  | NestJS + TypeORM + PostgreSQL    |
-| Frontend | React + TypeScript + Vite        |
-| API Docs | Swagger / OpenAPI                |
+| Layer          | Technology                                                 |
+| -------------- | ---------------------------------------------------------- |
+| Backend A      | NestJS + TypeORM + PostgreSQL (Swagger docs)               |
+| Backend B      | Go + chi + pgx + PostgreSQL (no external docs UI)         |
+| Frontend       | React + TypeScript + Vite                                  |
 
 ## Project Structure
 
 ```
 stk/
-├── backend/          # NestJS API
-│   ├── src/
-│   │   ├── menu/     # Menu module (entity, service, controller, DTOs)
-│   │   ├── app.module.ts
-│   │   ├── main.ts
-│   │   └── seed.ts   # Database seed script
+├── backendNest/      # 🅰️ NestJS API (TypeScript) — runs on :3000
+│   ├── src/menu/     # Entity, Service, Controller, DTOs
+│   ├── src/seed.ts   # Seed script
 │   └── .env
-├── frontend/         # React SPA
+├── backendGolang/    # 🅱️ Go API — runs on :3001
+│   ├── internal/
+│   │   ├── model/    # Menu struct & DTOs
+│   │   ├── repository/ # SQL with recursive CTEs
+│   │   ├── handler/  # HTTP handlers (chi)
+│   │   ├── router/   # chi router + middleware
+│   │   ├── config/   # Env config
+│   │   └── database/ # pgx pool + migrations
+│   ├── cmd/seed/     # Seed script
+│   ├── main.go
+│   └── .env
+├── frontend/         # React SPA (Vite) — runs on :5173
 │   ├── src/
-│   │   ├── api/      # API client (axios)
-│   │   ├── components/ # MenuTree, MenuTreeNode, AddMenuDialog, CSS
-│   │   ├── types/    # TypeScript types
-│   │   └── App.tsx
+│   │   ├── api/      # Axios client
+│   │   ├── components/ # MenuTree, MenuTreeNode, AddMenuDialog
+│   │   └── types/    # TypeScript types
 │   └── .env
 └── README.md
 ```
@@ -36,35 +43,34 @@ stk/
 ### Prerequisites
 
 - Node.js ≥ 20
+- Go ≥ 1.22 (for backendGolang)
 - PostgreSQL (default: `localhost:5432`)
 
 ### 1. Database Setup
-
-Create a PostgreSQL database:
 
 ```sql
 CREATE DATABASE stk_menu_tree;
 ```
 
-Or update `backend/.env` with your database credentials.
+### 2. Backend (pick one)
 
-### 2. Backend
+#### Option A: NestJS (`:3000`)
 
 ```bash
-cd backend
+cd backendNest
 npm install
-npm run start:dev
+npm run start:dev       # → http://localhost:3000
+npm run seed            # populate demo data
 ```
 
-The server starts at **http://localhost:3000** with:
-- API: `http://localhost:3000/menus`
-- Swagger docs: `http://localhost:3000/api/docs`
+Swagger docs at **http://localhost:3000/api/docs**
 
-#### Seed Demo Data
+#### Option B: Go (`:3001`)
 
 ```bash
-cd backend
-npm run seed
+cd backendGolang
+go run main.go          # → http://localhost:3001
+go run cmd/seed/main.go # populate demo data
 ```
 
 ### 3. Frontend
@@ -72,12 +78,12 @@ npm run seed
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev             # → http://localhost:5173
 ```
 
-The frontend starts at **http://localhost:5173** (Vite default).
+By default the frontend points to the NestJS backend (`:3000`). To switch to Go, set `VITE_API_URL=http://localhost:3001` in `frontend/.env`.
 
-## API Endpoints
+## API Endpoints (same for both backends)
 
 | Method   | Endpoint                | Description                              |
 | -------- | ----------------------- | ---------------------------------------- |
@@ -95,24 +101,16 @@ The frontend starts at **http://localhost:5173** (Vite default).
 
 ### Core
 - ✅ Full CRUD for menu items
-- ✅ Unlimited nesting depth (hierarchical tree)
-- ✅ Input validation (class-validator)
+- ✅ Unlimited nesting depth (recursive CTE / materialized-path)
+- ✅ Input validation
 - ✅ Error handling with proper HTTP status codes
-- ✅ Swagger/OpenAPI documentation
-- ✅ PostgreSQL with auto-sync schema
+- ✅ Swagger/OpenAPI docs (NestJS only)
+- ✅ PostgreSQL with auto-migrations
 
 ### Bonus
-- ✅ Reorder menu items within the same level (`PATCH /menus/:id/reorder`)
-- ✅ Move menu items between different parents (`PATCH /menus/:id/move`)
+- ✅ Reorder within same level
+- ✅ Move between different parents
 - ✅ Circular reference prevention
 - ✅ Drag & Drop UI (frontend)
-- ✅ Inline expand/collapse tree view
-- ✅ Seed script with demo data
-
-### Validation
-- Name is required
-- Parent must exist
-- Cannot set self as parent (circular reference check)
-- Cannot set descendant as parent
-- UUID validation on path parameters
-- Whitelist + forbid unknown properties on DTOs
+- ✅ Expand/collapse tree view
+- ✅ Seed scripts with demo data (both backends)
